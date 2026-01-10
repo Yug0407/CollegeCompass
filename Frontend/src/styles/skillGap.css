@@ -131,3 +131,18 @@
   font-size: 12px;
   color: #374151;
 }
+
+.learn-skill-btn {
+  background: linear-gradient(135deg, #4f46e5, #22c55e);
+  color: white;
+  border: none;
+  padding: 10px 18px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  margin-top: 10px;
+}
+.learn-skill-btn:hover {
+  opacity: 0.9;
+}
+

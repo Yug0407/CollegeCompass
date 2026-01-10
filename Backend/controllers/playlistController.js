@@ -1,56 +1,71 @@
+const User = require("../models/User");
 const axios = require("axios");
-const User = require("../models/User");     
 
-exports.fetchPlaylistVideos = async (playlistId) => {
-  const res = await axios.get(
-    "https://www.googleapis.com/youtube/v3/playlistItems",
-    {
-      params: {
-        part: "snippet",
-        playlistId,
-        maxResults: 50,
-        key: process.env.GEMINI_KEY
-      }
-    }
-  );
+const YT_API = process.env.GEMINI_KEY;
 
-  return res.data.items.map(v => ({
-    videoId: v.snippet.resourceId.videoId,
-    title: v.snippet.title,
-    completed: false
-  }));
-};
-
-// playlistController.js
-
-exports.markVideo = async (req, res) => {
+// Fetch all videos of a playlist
+exports.fetchPlaylistVideos = async (req, res) => {
   try {
-    const { email, skill, playlistId, videoId } = req.body;
-    
-    // 1. Validation to prevent the "undefined" key error
-    if (!skill) return res.status(400).json({ error: "Skill name is required" });
+    const { email, playlistId } = req.body;
+
+    if (!email || !playlistId) {
+      return res.status(400).json({ error: "email and playlistId are required" });
+    }
 
     const user = await User.findOne({ email });
     if (!user) return res.status(404).json({ error: "User not found" });
 
-    // 2. FIX: access Map using .get() instead of .find()
-    const roadmap = user.roadmaps.get(skill); 
-    if (!roadmap) return res.status(404).json({ error: "Roadmap not found" });
+    const response = await axios.get(
+      "https://www.googleapis.com/youtube/v3/playlistItems",
+      {
+        params: {
+          part: "snippet,contentDetails",
+          maxResults: 50,
+          playlistId: playlistId,
+          key: YT_API,
+        },
+      }
+    );
 
-    const playlist = roadmap.playlists.find(p => p.playlistId === playlistId);
-    const video = playlist?.videos.find(v => v.videoId === videoId);
+    const videos = response.data.items.map(v => ({
+      videoId: v.contentDetails.videoId,
+      title: v.snippet.title,
+      thumbnail: v.snippet.thumbnails.medium.url,
+    }));
 
-    if (video) {
-      video.completed = true;
-      user.markModified('roadmaps'); // Required for nested Map updates in Mongoose
-      await user.save();
-    }
+    res.json(videos);
 
-    res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error("Playlist error:", err.message);
+    res.status(500).json({ error: "Failed to load playlist" });
   }
 };
+
+// Mark video as completed
+exports.markVideo = async (req, res) => {
+  try {
+    const { email, skill, videoId } = req.body;
+
+    const user = await User.findOne({ email });
+    const roadmap = user.roadmaps.find(r => r.skill === skill);
+
+    if (!roadmap.completedSteps.includes(videoId)) {
+      roadmap.completedSteps.push(videoId);
+      roadmap.progress = Math.round(
+        (roadmap.completedSteps.length / roadmap.totalVideos) * 100
+      );
+    }
+
+    await user.save();
+    res.json({ completedSteps: roadmap.completedSteps });
+
+  } catch (err) {
+    console.log("MARK ERROR:", err.message);
+    res.status(500).json({ error: "Marking failed" });
+  }
+};
+
+
 // playlistController.js
 
 exports.updateRoadmapProgress = async (req, res) => {
@@ -62,7 +77,7 @@ exports.updateRoadmapProgress = async (req, res) => {
     const user = await User.findOne({ email });
     if (!user) return res.status(404).json({ error: "User not found" });
 
-    const safeSkillKey = skill.replace(/\./g, "_");
+    const safeSkillKey = decodeURIComponent(skill).replace(/\./g, "_");
 
     // CRITICAL FIX: If the DB currently has an Array [], force it to a Map
     if (!user.roadmapProgress || Array.isArray(user.roadmapProgress)) {

@@ -102,11 +102,11 @@ export default function SkillGap() {
 
           {data.missing.map((m,i)=>{
 
-            const skillProgress = roadmapProgress[m.name] || 0;
+            const skillProgress = roadmapProgress[m.name]?.progress || 0;
             return (
             <div key={i} className="missing-card">
               <div className="gap-card" onClick={() =>
-                navigate("/roadmap", { state: { skill: m.name } })
+                navigate(`/roadmap/${encodeURIComponent(m.name)}`)
               }>
                 <h3>{m.name}</h3>
                 <p>{m.reason}</p>
@@ -117,6 +117,16 @@ export default function SkillGap() {
                   </div>
                   <span>{skillProgress}% learned</span>
                 </div>
+                <button
+                  className="learn-skill-btn"
+                  onClick={(e) => {
+                    e.stopPropagation(); // Prevent roadmap click
+                    navigate(`/learn-skill/${encodeURIComponent(m.name)}`);
+                  }}
+                >
+                  🚀 Learn Skill
+                </button>
+
               </div>
             </div>
             );

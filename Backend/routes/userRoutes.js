@@ -1,9 +1,11 @@
 const express = require("express");
+const User = require("../models/User");
+
 const {register,login,saveProfile,getStackAnalysis,getProfile} = require("../controllers/userController");
 const {hasSkillChart,saveSkillChart,getSkillChart} = require("../controllers/skillChartController");
 const { getRecommendedInternships } = require("../controllers/intershipController");
 const { getSkillGap } = require("../controllers/skillGapController");
-const { createRoadmap } = require("../controllers/roadMapController");
+const { getSkillRoadmap } = require("../controllers/roadMapController");
 const { startInterview, evaluateInterview , finishInterview } = require("../controllers/interviewController");
 const { markVideo , fetchPlaylistVideos , updateRoadmapProgress} = require("../controllers/playlistController");
 
@@ -19,7 +21,7 @@ router.post("/get-skill-chart", getSkillChart);
 router.post("/recommended-internships", getRecommendedInternships);
 router.post("/skill-gap", getSkillGap); 
 router.post("/stack-analysis", getStackAnalysis);
-router.post("/skill-roadmap", createRoadmap);
+router.post("/skill-roadmap", getSkillRoadmap);
 router.post("/playlist-videos", fetchPlaylistVideos);
 router.post("/video-mark", markVideo);
 router.post("/start-interview", startInterview);
@@ -27,15 +29,21 @@ router.post("/evaluate-interview", evaluateInterview);
 router.post("/finish-interview", finishInterview);
 router.post("/roadmap-progress", updateRoadmapProgress);
 
-
+  
 router.post("/roadmap-progress-all", async (req, res) => {
   try {
     const { email } = req.body;
     const user = await User.findOne({ email });
     if (!user) return res.status(404).json({ error: "User not found" });
 
-    // Return the whole roadmapProgress map as an object
-    res.json(user.roadmapProgress || {});
+    const progressObj = {};
+    if (user.roadmapProgress) {
+      for (let [key, value] of user.roadmapProgress.entries()) {
+        progressObj[key] = value;
+      }
+    }
+
+    res.json(progressObj);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

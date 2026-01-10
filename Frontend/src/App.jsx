@@ -13,6 +13,7 @@ import SkillRoadmap from "./pages/SkillRoadmap";
 import SkillInterview from "./pages/SkillInterview";
 import LearnSkill from "./pages/LearnSkill";
 
+
 export default function App(){
   return(
     <>
@@ -27,9 +28,9 @@ export default function App(){
       <Route path="/internships" element={<AllInternships />} />
       <Route path="/internship/details" element={<InternshipDetails />} />
       <Route path="/skill-gap" element={<SkillGap />} />
-      <Route path="/roadmap" element={<SkillRoadmap />} />
+      <Route path="/roadmap/:skill" element={<SkillRoadmap />} />
       <Route path="/ai-interview" element={<SkillInterview />} />
-      <Route path="/learnSkill" element={<LearnSkill />} />
+      <Route path="/learn-skill/:skill" element={<LearnSkill />} />
     </Routes>
   </>
   )

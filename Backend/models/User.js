@@ -103,12 +103,16 @@ const userSchema = new mongoose.Schema({
     default: {}
     },
 
-    roadmaps : {
-        type : Map, 
-        of : roadmapSchema,
-        default: {}
-    },
-
+    roadmaps: {
+  type: [
+    {
+      skill: String,
+      data: Object,
+      createdAt: Date
+    }
+  ],
+  default: []
+},
 
 
 }, { timestamps: true });

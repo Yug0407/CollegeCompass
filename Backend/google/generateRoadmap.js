@@ -1,4 +1,4 @@
-// generateRoadmap.js
+// google/generateRoadmap.js
 const { VertexAI } = require("@google-cloud/vertexai");
 
 const vertex = new VertexAI({
@@ -11,20 +11,14 @@ const model = vertex.getGenerativeModel({
   model: "gemini-2.0-flash"
 });
 
-// REMOVE the top-level skillsArray and skillsText definitions here
+async function generateRoadmap(skill, userProfile) {
+  const skillsArray = Array.isArray(userProfile?.skills)
+    ? userProfile.skills.map(s => s.name)
+    : [];
 
-exports.getSkillRoadmap = async (req, res) => {
-  try {
-    const { skill, userProfile } = req.body;
+  const skillsText = skillsArray.length > 0 ? skillsArray.join(", ") : "None";
 
-    // MOVE AND FIX THE LOGIC HERE:
-    const skillsArray = Array.isArray(userProfile?.skills)
-      ? userProfile.skills.map(s => s.name)
-      : [];
-    
-    const skillsText = skillsArray.length > 0 ? skillsArray.join(", ") : "None";
-
-    const prompt = `
+  const prompt = `
 You are an expert career mentor.
 Create a COMPLETE learning roadmap for: ${skill}
 
@@ -39,31 +33,26 @@ Return only JSON:
  "time_required": "",
  "difficulty": "",
  "learning_path": {
-    "beginner": ["step1","step2"],
-    "intermediate": ["step1","step2"],
-    "advanced": ["step1","step2"]
+    "beginner": [],
+    "intermediate": [],
+    "advanced": []
   },
-  "projects": ["p1","p2","p3"],
+  "projects": [],
   "recommended_resources": {
-    "youtube": ["",""],
-    "courses": ["",""],
-    "documentation": ["",""]
+    "youtube": [],
+    "courses": [],
+    "documentation": []
   },
   "extra_tips": ""
 }
 `;
 
-    const result = await model.generateContent({
-      contents: [{ role: "user", parts: [{ text: prompt }] }]
-    });
+  const result = await model.generateContent({
+    contents: [{ role: "user", parts: [{ text: prompt }] }]
+  });
 
-    const text = result.response.candidates[0].content.parts[0].text;
-    const json = JSON.parse(text.replace(/```json|```/g, "").trim());
+  const text = result.response.candidates[0].content.parts[0].text;
+  return JSON.parse(text.replace(/```json|```/g, "").trim());
+}
 
-    res.json(json);
-
-  } catch (err) {
-    console.log("ROADMAP ERROR:", err.message);
-    res.status(500).json({ error: "Failed to generate roadmap" });
-  }
-};
+module.exports = generateRoadmap;

@@ -1,72 +1,54 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import "../styles/learnSkill.css";
 
-export default function LearnSkill({ location }) {
-  const { skill, playlistId } = location.state;
+export default function LearnSkill() {
   const user = JSON.parse(localStorage.getItem("user"));
 
   const [videos, setVideos] = useState([]);
-  const [completed, setCompleted] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // TEMP – put any valid YouTube playlist ID here
+  const playlistId = "PL4cUxeGkcC9i9Ae2D9Ee1RvylH38dKuET"; // React playlist example
 
   useEffect(() => {
-    axios.post("/api/user/playlist-videos", { playlistId })
-      .then(res => setVideos(res.data));
+    fetchPlaylist();
   }, []);
 
-  const markComplete = (videoId) => {
-    axios.post("/api/user/update-progress", {
-      email: user.email,
-      skill,
-      videoId,
-      totalVideos: videos.length
-    });
+  const fetchPlaylist = async () => {
+    try {
+      setLoading(true);
+      const res = await axios.post("http://localhost:5000/api/user/playlist-videos", {
+        email: user.email,
+        playlistId: playlistId
+      });
 
-    setCompleted(prev => [...prev, videoId]);
+      setVideos(res.data);
+    } catch (err) {
+      console.error("Playlist fetch error", err);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const progress = Math.round((completed.length / videos.length) * 100);
+  if (loading) return <p>Loading videos...</p>;
 
   return (
-    <div className="learn-container">
-  <h2>{skill} Learning Path</h2>
+    <div>
+      <h2>Learning Playlist</h2>
 
-  <div className="progress-wrapper">
-    <div className="progress-bar">
-      <div style={{ width: `${progress}%` }} />
-    </div>
-    <p className="progress-text">
-      {completed.length} / {videos.length} videos completed ({progress}%)
-    </p>
-  </div>
-
-  <div className="video-list">
-    {videos.map(v => (
-      <div key={v.videoId} className="video-card">
-
-        <img src={v.thumbnail} alt="" />
-
-        <div className="video-info">
+      {videos.map((v, i) => (
+        <div key={i} style={{ marginBottom: "20px" }}>
+          <img src={v.thumbnail} width="200" />
           <h4>{v.title}</h4>
-          <p>YouTube Playlist Video</p>
-        </div>
-
-        <div className="video-actions">
-          <button
-            className="complete-btn"
-            disabled={completed.includes(v.videoId)}
-            onClick={() => markComplete(v.videoId)}
+          <a
+            href={`https://www.youtube.com/watch?v=${v.videoId}`}
+            target="_blank"
+            rel="noreferrer"
           >
-            {completed.includes(v.videoId)
-              ? "Completed ✔"
-              : "Mark Done"}
-          </button>
+            Watch on YouTube
+          </a>
         </div>
-
-      </div>
-    ))}
-  </div>
-</div>
-
+      ))}
+    </div>
   );
 }

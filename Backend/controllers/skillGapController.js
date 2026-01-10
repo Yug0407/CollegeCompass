@@ -9,7 +9,8 @@ exports.getSkillGap = async (req, res) => {
     if (!user) return res.status(404).json({ error: "User not found" });
     
     const categories = user.branch || ["Software Engineering"];
-    const skills = user.skills ? user.skills.map(s => s.name) : []; 
+    const skills = Array.isArray(user.skills) ? user.skills.map(s => s.name) : [];
+    // const skills = user.skills ? user.skills.map(s => s.name) : []; 
     // ✅ RETURN CACHED RESULT
     if (
       user.skillGapCache &&

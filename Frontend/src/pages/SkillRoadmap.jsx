@@ -1,66 +1,98 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import "../styles/roadmap.css";
 
 export default function SkillRoadmap() {
-  const { state } = useLocation();
   const navigate = useNavigate();
-  const skill = state?.skill;
+  const params = useParams();
+  const skill = decodeURIComponent(params.skill);
 
   const user = JSON.parse(localStorage.getItem("user"));
-  const [data, setData] = useState(null);
+
+  const [data, setData] = useState(null);   // ✔ correct state
   const [loading, setLoading] = useState(true);
 
-  const cleanText = (text) =>{
-    if(!text) return "";
-    return text.replace(/\*\*/g, "").replace(/•/g, "");
+  // Clean AI formatting like **bold**
+  const cleanText = (text) => {
+  if (!text) return "";
+
+  // If it's an object like {} or []
+  if (typeof text === "object") {
+    return "";
   }
 
+  let cleaned = text.toString();
+
+  // Remove ** from markdown
+  cleaned = cleaned.replace(/\*\*/g, "");
+
+  // Remove quotes "..."
+  cleaned = cleaned.replace(/^"+|"+$/g, "");
+
+  // Remove empty JSON artifacts
+  cleaned = cleaned.replace(/\{\}/g, "");
+  cleaned = cleaned.replace(/\[\]/g, "");
+
+  // Remove bullet points and strange characters
+  cleaned = cleaned.replace(/•/g, "");
+  cleaned = cleaned.replace(/\n+/g, " ");
+
+  return cleaned.trim();
+};
+
+const normalizeUrl = (url) => {
+  if (!url) return "";
+  if (!url.startsWith("http")) {
+    return "https://" + url;
+  }
+  return url;
+};
+
+
+
   useEffect(() => {
-    const fetchRoadmap = async () => {
-      try {
-        setLoading(true);
-        const res = await axios.post("http://localhost:5000/api/user/skill-roadmap", {
-          email : user.email,
-          skill
-        });
-        setData(res.data);
-      } catch (error) {
-        console.error("Error fetching roadmap:", error);
-      }finally {
-        setLoading(false);
-      }
-    };
     fetchRoadmap();
   }, [skill]);
 
+  const fetchRoadmap = async () => {
+    try {
+      setLoading(true);
+      const res = await axios.post("http://localhost:5000/api/user/skill-roadmap", {
+        email: user.email,
+        skill
+      });
+      setData(res.data);   // ✔ FIXED (was setRoadmap)
+    } catch (e) {
+      console.error("Error fetching roadmap", e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /* ---------- Skeleton Loader ---------- */
   if (loading) {
     return (
-  <div className="roadmap-skeleton">
+      <div className="roadmap-skeleton">
+        <div className="sk-title"></div>
+        <div className="sk-subtitle"></div>
 
-    <div className="sk-title"></div>
-    <div className="sk-subtitle"></div>
+        <div className="sk-overview">
+          {[1, 2, 3].map(i => <div key={i} className="sk-box"></div>)}
+        </div>
 
-    <div className="sk-overview">
-      {[1,2,3].map(i => <div key={i} className="sk-box"></div>)}
-    </div>
+        <div className="sk-timeline">
+          {[1, 2, 3].map(i => <div key={i} className="sk-step"></div>)}
+        </div>
 
-    <div className="sk-timeline">
-      {[1,2,3].map(i => (
-        <div key={i} className="sk-step"></div>
-      ))}
-    </div>
+        <div className="sk-projects">
+          {[1, 2, 3].map(i => <div key={i} className="sk-project"></div>)}
+        </div>
 
-    <div className="sk-projects">
-      {[1,2,3].map(i => <div key={i} className="sk-project"></div>)}
-    </div>
-
-    <div className="sk-resources">
-      {[1,2,3].map(i => <div key={i} className="sk-resource"></div>)}
-    </div>
-
-  </div>
+        <div className="sk-resources">
+          {[1, 2, 3].map(i => <div key={i} className="sk-resource"></div>)}
+        </div>
+      </div>
     );
   }
 
@@ -84,17 +116,15 @@ export default function SkillRoadmap() {
       <div className="overview-grid">
         <div className="overview-card">
           <h4>Why Important</h4>
-          <p>{data.why_important}</p>
+          <p>{cleanText(data.why_important)}</p>
         </div>
-
         <div className="overview-card">
           <h4>Difficulty</h4>
-          <p>{data.difficulty}</p>
+          <p>{cleanText(data.difficulty)}</p>
         </div>
-
         <div className="overview-card">
           <h4>Time Required</h4>
-          <p>{data.time_required}</p>
+          <p>{cleanText(data.time_required)}</p>
         </div>
       </div>
 
@@ -107,7 +137,9 @@ export default function SkillRoadmap() {
           <h3>Beginner</h3>
           <ul>
             {data.learning_path?.beginner?.map((s, i) => (
-              <li key={i}>✅{cleanText(s)}</li>
+              <li key={i}>
+                📌 {cleanText(s.topic || s)}
+              </li>
             ))}
           </ul>
         </div>
@@ -116,7 +148,9 @@ export default function SkillRoadmap() {
           <h3>Intermediate</h3>
           <ul>
             {data.learning_path?.intermediate?.map((s, i) => (
-              <li key={i}>🚀{cleanText(s)}</li>
+              <li key={i}>
+                🚀 {cleanText(s.topic || s)}
+              </li>
             ))}
           </ul>
         </div>
@@ -125,7 +159,9 @@ export default function SkillRoadmap() {
           <h3>Advanced</h3>
           <ul>
             {data.learning_path?.advanced?.map((s, i) => (
-              <li key={i}>🔥{cleanText(s)}</li>
+              <li key={i}>
+                🔥 {cleanText(s.topic || s)}
+              </li>
             ))}
           </ul>
         </div>
@@ -137,61 +173,58 @@ export default function SkillRoadmap() {
       <div className="project-grid">
         {data.projects?.map((p, i) => (
           <div key={i} className="project-card">
-            🛠️ {cleanText(p)}
+            <h4>🛠 {cleanText(p.title || p)}</h4>
+            {p.description && <p>{cleanText(p.description)}</p>}
           </div>
         ))}
       </div>
 
       {/* RESOURCES */}
-      <h2 className="section-title">Learning Resources</h2>
+{/* RESOURCES */}
+{/* RESOURCES */}
+<h2 className="section-title">Learning Resources</h2>
+<div className="resource-grid">
+  {["youtube", "courses", "documentation"].map(type => (
+    <div key={type} className="resource-card">
+      <h4>{type.toUpperCase()}</h4>
 
-      <div className="resource-grid">
-        <div className="resource-card">
-          <h4>📺 YouTube</h4>
-          <ul>
-            {data.recommended_resources?.youtube?.map((r, i) => (
-              <li>
-                <a href={r.match(/\((.*?)\)/)?.[1] || "#"}
-                  target="_blank"
-                  rel="noreferrer">
-                  {cleanText(r.replace(/\(.*?\)/, ""))}
-                </a>
-              </li>
+      <div className="resource-list">
+        {data.recommended_resources?.[type]?.map((r, i) => {
+          const text = cleanText(r);
 
-            ))}
-          </ul>
-        </div>
+          // If Gemini gave a URL → use it
+          let url = "";
+          const urlMatch = r.match(/https?:\/\/[^\s)]+/);
+          if (urlMatch) {
+            url = urlMatch[0];
+          } 
+          else {
+            // Otherwise generate a smart search link
+            if (type === "youtube") {
+              url = `https://www.youtube.com/results?search_query=${encodeURIComponent(text)}`;
+            } else if (type === "courses") {
+              url = `https://www.google.com/search?q=${encodeURIComponent(text + " course")}`;
+            } else {
+              url = `https://www.google.com/search?q=${encodeURIComponent(text + " documentation")}`;
+            }
+          }
 
-        <div className="resource-card">
-          <h4>📚 Courses</h4>
-          <ul>
-            {data.recommended_resources?.courses?.map((r, i) => (
-              <li>
-                <a href={r.match(/\((.*?)\)/)?.[1] || "#"}
-                  target="_blank"
-                  rel="noreferrer">
-                  {cleanText(r.replace(/\(.*?\)/, ""))}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="resource-card">
-          <h4>📖 Documentation</h4>
-          <ul>
-            {data.recommended_resources?.documentation?.map((r, i) => (
-              <li>
-                <a href={r.match(/\((.*?)\)/)?.[1] || "#"}
-                  target="_blank"
-                  rel="noreferrer">
-                  {cleanText(r.replace(/\(.*?\)/, ""))}
-                </a>
-              </li>
-              ))}
-          </ul>
-        </div>
+          return (
+            <a
+              key={i}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="resource-item"
+            >
+              🔗 {text}
+            </a>
+          );
+        })}
       </div>
+    </div>
+  ))}
+</div>
 
       {/* TIPS */}
       <div className="tips-box">
